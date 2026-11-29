@@ -8,6 +8,15 @@ on:
       - scripts/win7/wingoes-osversion.patch
   workflow_dispatch:
     inputs:
+      upstream_tag:
+        description: LiuTangLei/tailscale release tag (e.g. v1.104.7)
+        type: string
+        default: v1.104.4
+      toolchain_version:
+        description: thongtech/go-legacy-win7 release (e.g. v1.27.4-1); leave blank for automatic selection
+        type: string
+        required: false
+        default: ''
       arch:
         description: Windows 7 architecture (amd64 = 64-bit, 386 = 32-bit)
         type: choice
@@ -23,15 +32,18 @@ jobs:
     timeout-minutes: 60
     env:
       WIN7_ARCH: ${{ inputs.arch || 'amd64' }}
+      UPSTREAM_TAG: ${{ inputs.upstream_tag || 'v1.104.4' }}
+      WIN7_TOOLCHAIN_VERSION: ${{ inputs.toolchain_version || '' }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
       - name: Cross-compile and check Windows binaries
-        run: bash scripts/build-win7.sh "$WIN7_ARCH"
+        id: build
+        run: bash scripts/build-win7.sh "$WIN7_ARCH" "$UPSTREAM_TAG" "$WIN7_TOOLCHAIN_VERSION"
       - name: Upload portable CLI and daemon
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: tailscale-1.104.4-win7-${{ env.WIN7_ARCH }}
-          path: dist/win7/${{ env.WIN7_ARCH }}/
+          name: ${{ steps.build.outputs.artifact }}
+          path: ${{ steps.build.outputs.path }}
           if-no-files-found: error
