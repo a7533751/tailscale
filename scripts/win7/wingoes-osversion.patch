@@ -1,0 +1,46 @@
+--- a/osversion.go
++++ b/osversion.go
+@@ -65,6 +65,7 @@
+ 	build            uint32
+ 	str              string
+ 	isDC             bool
++	isWin7           bool
+ 	isServer         bool
+ 	useFallback      bool
+ }
+@@ -124,16 +125,18 @@
+-	// We only support 10.0.x.x
++	win7 := osvx.MajorVersion == 6 && osvx.MinorVersion == 1
+ 	if osvx.MajorVersion != 10 || osvx.MinorVersion != 0 {
+-		if verCheckManifest(osvx) {
+-			panic("change in versioning scheme -- package must be updated to interpret")
+-		} else {
++		if !verCheckManifest(osvx) {
+ 			panic("incoherent Windows version -- missing/outdated manifest?")
+ 		}
++		if !win7 {
++			panic("change in versioning scheme -- package must be updated to interpret")
++		}
+ 	}
+ 
+ 	*osv = osVersionInfo{
+-		build: osvx.BuildNumber,
+-		str:   versionString(osvx),
+-		isDC:  osvx.ProductType == _VER_NT_DOMAIN_CONTROLLER,
++		build:  osvx.BuildNumber,
++		str:    versionString(osvx),
++		isDC:   osvx.ProductType == _VER_NT_DOMAIN_CONTROLLER,
++		isWin7: win7,
+ 		// Domain Controllers are also implicitly servers.
+ 		isServer: osvx.ProductType == _VER_NT_DOMAIN_CONTROLLER || osvx.ProductType == _VER_NT_SERVER,
+ 	}
+@@ -268,6 +271,9 @@
+ func (osv *osVersionInfo) isWin10BuildOrGreater(build uint32) bool {
++	if osv.isWin7 {
++		return false
++	}
+ 	if !osv.useFallback {
+ 		return osv.build >= build
+ 	}
+ 
+ 	if osv.fallbackBuildMin.Load() >= build {

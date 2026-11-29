@@ -15,6 +15,8 @@ toolchain=1.27.3-1
 toolchain_sha=069ceddac4917c528be492e560bb71bcf5c8ed5ff5d952ce1c8519e9b169228e
 wintun_version=0.14.1
 wintun_sha=07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51
+wingoes_module=github.com/dblohm7/wingoes
+wingoes_version=v0.0.0-20260526185140-fb298caac7ca
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 out="$root/dist/win7/$arch"
@@ -45,6 +47,14 @@ export TS_VERSION_GIT_HASH="$revision" TS_VERSION_LONG="$version-t${revision:0:9
 go version
 (
   cd src
+  selected=$(go list -mod=readonly -m -f '{{.Version}}' "$wingoes_module")
+  [[ $selected == "$wingoes_version" ]] || { echo "Unexpected wingoes version: $selected" >&2; exit 1; }
+  go mod download "$wingoes_module"
+  module_dir=$(go list -mod=readonly -m -f '{{.Dir}}' "$wingoes_module")
+  cp -R -- "$module_dir" "$work/wingoes"
+  chmod -R u+w "$work/wingoes"
+  patch --batch --forward --fuzz=0 -d "$work/wingoes" -p1 < "$root/scripts/win7/wingoes-osversion.patch"
+  go mod edit "-replace=$wingoes_module@$wingoes_version=../wingoes"
   ./build_dist.sh --strip -o "$work/package/tailscale.exe" ./cmd/tailscale
   ./build_dist.sh --strip -o "$work/package/tailscaled.exe" ./cmd/tailscaled
 )
@@ -70,6 +80,7 @@ for binary in tailscale.exe tailscaled.exe; do
 done
 printf 'LiuTangLei/tailscale v%s (%s)\nthongtech/go-legacy-win7 v%s\nWintun %s\nTarget: windows/%s\n' \
   "$version" "$revision" "$toolchain" "$wintun_version" "$arch" > BUILD-INFO.txt
+printf 'wingoes: %s + win7-osversion\n' "$wingoes_version" >> BUILD-INFO.txt
 sha256sum ./*.exe ./*.dll ./*.txt ./*.md > SHA256SUMS
 mkdir -p "$out"
 cp -- ./* "$out/"

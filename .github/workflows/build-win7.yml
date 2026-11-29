@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/build-win7.yml
       - scripts/build-win7.sh
+      - scripts/win7/wingoes-osversion.patch
   workflow_dispatch:
     inputs:
       arch:
