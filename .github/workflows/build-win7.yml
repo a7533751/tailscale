@@ -1,0 +1,36 @@
+name: Build Tailscale for Windows 7
+
+on:
+  push:
+    paths:
+      - .github/workflows/build-win7.yml
+      - scripts/build-win7.sh
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: Windows 7 architecture (amd64 = 64-bit, 386 = 32-bit)
+        type: choice
+        options: [amd64, '386']
+        default: amd64
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      WIN7_ARCH: ${{ inputs.arch || 'amd64' }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Cross-compile and check Windows binaries
+        run: bash scripts/build-win7.sh "$WIN7_ARCH"
+      - name: Upload portable CLI and daemon
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: tailscale-1.104.4-win7-${{ env.WIN7_ARCH }}
+          path: dist/win7/${{ env.WIN7_ARCH }}/
+          if-no-files-found: error
